@@ -75,6 +75,7 @@ fun SelectionBar(sel: TrackSelection, all: List<TrackRow>, ctx: ListCtx, modifie
     val total = all.distinctBy { it.id }.size
     var addToPl by remember { mutableStateOf(false) }
     var delete by remember { mutableStateOf(false) }
+    var hearts by remember { mutableStateOf(false) }
     val inPlaylist = ctx.playlistRel != null && remember(ctx.playlistRel) { g.library.playlistEditable(ctx.playlistRel) }
     fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
     Column(
@@ -101,12 +102,51 @@ fun SelectionBar(sel: TrackSelection, all: List<TrackRow>, ctx: ListCtx, modifie
             BarAction(Icons39.PlaylistPlay, "Następne") {
                 g.player.playNext(rows); toast("Zagrają jako następne: ${T.tracks(rows.size)}"); sel.clear()
             }
+            BarAction(Icons39.Heart, "Serduszko") { hearts = true }
             BarAction(Icons39.Delete, if (inPlaylist) "Usuń z listy" else "Usuń") { delete = true }
             BarAction(Icons39.Share, "Udostępnij") { shareTracks(context, rows) }
         }
     }
     if (addToPl) AddToPlaylistDialog(rows) { addToPl = false; sel.clear() }
     if (delete) DeleteDialog(rows, ctx, inPlaylist, onDone = { done -> delete = false; if (done) sel.clear() })
+    if (hearts) HeartDialog(rows, ctx, onDone = { done -> hearts = false; if (done) sel.clear() })
+}
+
+/** Polubienie zaznaczonych utworów: ♥♥ najlepsze, ♥ polubione albo bez serduszka. */
+@Composable
+private fun HeartDialog(rows: List<TrackRow>, ctx: ListCtx, onDone: (Boolean) -> Unit) {
+    val g = App.graph
+    val context = LocalContext.current
+    fun set(level: Int, msg: String) {
+        g.scope.launch(Dispatchers.IO) { g.library.setHeart(rows, level, ctx.unlistenedView); g.player.heartChanged() }
+        Toast.makeText(context, "$msg: ${T.tracks(rows.size)}", Toast.LENGTH_SHORT).show()
+        onDone(true)
+    }
+    AlertDialog(
+        onDismissRequest = { onDone(false) },
+        title = { Text("Serduszko – ${T.tracks(rows.size)}") },
+        text = {
+            Column {
+                listOf(
+                    Triple(2, "Najlepsze", "Najlepsze"),
+                    Triple(1, "Polubione", "Polubione"),
+                    Triple(0, "Bez serduszka", "Bez serduszka"),
+                ).forEach { (lv, label, msg) ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { set(lv, msg) }
+                            .padding(horizontal = 8.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        HeartIcon(lv, 22.dp)
+                        androidx.compose.foundation.layout.Spacer(Modifier.size(width = if (lv == 2) 12.dp else 20.dp, height = 1.dp))
+                        Text(label, color = if (lv > 0) C39.Heart else C39.Text, fontSize = 16.sp)
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = { onDone(false) }) { Text("Anuluj") } },
+    )
 }
 
 @Composable

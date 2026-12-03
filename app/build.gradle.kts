@@ -3,6 +3,22 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Wersja z gita (jak w 39player): build = commit zmieniający aplikację (folder app/); niezacommitowane zmiany
+// w app/ to kolejny build. Build 37 (3.12.2026) to wersja 1.0.0, każdy następny podnosi ją o 0.0.1.
+// versionCode = numer buildu, więc kolejne wersje instalują się na telefonie jako aktualizacje.
+val firstBuildOf1_0 = 37
+
+fun gitOut(vararg args: String): String = providers.exec {
+    commandLine("git", *args)
+    workingDir = rootDir
+    isIgnoreExitValue = true
+}.standardOutput.asText.getOrElse("").trim()
+
+val appCommits = gitOut("rev-list", "--count", "HEAD", "--", "app").toIntOrNull() ?: 0
+val appDirty = gitOut("status", "--porcelain", "--", "app").isNotEmpty()
+val buildNumber = if (appCommits == 0) firstBuildOf1_0 else appCommits + (if (appDirty) 1 else 0)
+val gitCommit = gitOut("rev-parse", "--short", "HEAD").ifEmpty { "?" } + (if (appDirty) "+" else "")
+
 android {
     namespace = "io.github.senk39.droid39"
     compileSdk = 37
@@ -11,8 +27,10 @@ android {
         applicationId = "io.github.senk39.droid39"
         minSdk = 33
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = buildNumber
+        versionName = "1.0.${(buildNumber - firstBuildOf1_0).coerceAtLeast(0)}"
+        buildConfigField("int", "BUILD_NUMBER", buildNumber.toString())
+        buildConfigField("String", "GIT_COMMIT", "\"$gitCommit\"")
     }
 
     buildTypes {

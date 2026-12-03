@@ -383,14 +383,22 @@ fun TrackRowView(r: TrackRow, ctx: ListCtx, selection: TrackSelection? = null, o
                 )
             }
         }
+        // serduszka: małe (domyślnie) – sam znacznik obok ikony pobrania; duże – dotknięcie zmienia polubienie
+        val bigHearts = g.settings.listHearts == "large"
         Column(horizontalAlignment = Alignment.End) {
             Text(T.duration(r.duration), color = C39.Text3, fontSize = 12.sp)
-            if (local) Icon(Icons39.DownloadDone, "Na telefonie", Modifier.size(13.dp), tint = accent.copy(alpha = 0.8f))
-            else if (unavailable) Icon(Icons39.CloudOff, "Niedostępny", Modifier.size(13.dp), tint = C39.Text3)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!bigHearts && heart > 0) {
+                    HeartIcon(heart, 12.dp)
+                    if (local || unavailable) Spacer(Modifier.width(3.dp))
+                }
+                if (local) Icon(Icons39.DownloadDone, "Na telefonie", Modifier.size(13.dp), tint = accent.copy(alpha = 0.8f))
+                else if (unavailable) Icon(Icons39.CloudOff, "Niedostępny", Modifier.size(13.dp), tint = C39.Text3)
+            }
         }
-        HeartIcon(heart, 20.dp, onClick = {
+        if (bigHearts) HeartIcon(heart, 20.dp, onClick = {
             g.scope.launch(Dispatchers.IO) { lib.cycleHeart(r, ctx.unlistenedView); g.player.heartChanged() }
-        })
+        }) else Spacer(Modifier.width(10.dp))
     }
     if (menu) TrackActionsSheet(listOf(r), ctx) { menu = false }
 }

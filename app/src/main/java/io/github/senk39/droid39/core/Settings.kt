@@ -134,6 +134,8 @@ class Settings(context: Context) {
     var seekStopDot by bool("seek_stop_dot", true)
     /** Animacja na okładce odtwarzanego utworu: bars, wave, dots, pulse, note, static. */
     var playingAnim by str("playing_anim", "bars")
+    /** Serduszka na liście utworów: "small" – mały znacznik (bez zmiany z listy), "large" – duże, dotknięcie zmienia. */
+    var listHearts by str("list_hearts", "small")
     /** Po zakończeniu kolejki: "context" (dalej poprzednia lista), "unlistened", "repeat", "stop". */
     var queueEndAction by str("queue_end_action", "context")
 

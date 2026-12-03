@@ -437,6 +437,17 @@ fun SettingsScreen(section: String?) {
                 }
             }
             Toggle("Kropka na końcu paska postępu", null, s.seekStopDot) { s.seekStopDot = it }
+            Text("Serduszka na liście utworów", Modifier.padding(start = 16.dp, top = 12.dp, bottom = 6.dp), fontSize = 16.sp)
+            var hearts by remember { mutableStateOf(s.listHearts) }
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("small" to "Małe – tylko znacznik", "large" to "Duże – dotknięcie zmienia").forEach { (v, label) ->
+                    Choice(label, hearts == v) { hearts = v; s.listHearts = v }
+                }
+            }
+            Hint(if (hearts == "large") "Dotknięcie serduszka na liście zmienia polubienie: brak → ♥ → ♥♥."
+                else "Małe serduszko obok znacznika pobrania. Polubisz w odtwarzaczu albo zaznaczając utwory → „Serduszko”.")
             Text("Animacja odtwarzanego utworu", Modifier.padding(start = 16.dp, top = 12.dp, bottom = 6.dp), fontSize = 16.sp)
             var anim by remember { mutableStateOf(s.playingAnim) }
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -542,7 +553,7 @@ private fun SettingsHome() {
                     }
                 }
             }
-            Hint("39droid ${BuildConfig.VERSION_NAME} · urządzenie ${s.deviceId}\nMobilny port 39player. Edycja tagów i podpinanie VocaDB – w 39player na PC.")
+            Hint("39droid ${BuildConfig.VERSION_NAME} (build ${BuildConfig.BUILD_NUMBER} · ${BuildConfig.GIT_COMMIT}) · urządzenie ${s.deviceId}\nMobilny port 39player. Edycja tagów i podpinanie VocaDB – w 39player na PC.")
         }
     }
 }
