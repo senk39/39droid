@@ -236,11 +236,20 @@ class Library(
 
     // ---------------------------------------------------------------- grupy i foldery playlist
     /** PC rozumie grupy playlist („komputer”, „telefon”) – migawka z 39player 2.4+. */
-    fun playlistGroupsSupported(): Boolean = withSnap { it.playlistGroups.isNotEmpty() } ?: false
+    fun playlistGroupsSupported(): Boolean = snapGroups().isNotEmpty()
+
+    /** Grupy z migawki; gdy migawka nie ma jeszcze tabeli grup (zastosowana przez starszą wersję aplikacji), ale są
+     *  playlisty z przedrostkiem „tel:” – domyślne „komputer” i „telefon”. */
+    private fun snapGroups(): List<PlaylistGroup> = withSnap { s ->
+        s.playlistGroups.ifEmpty {
+            if (s.playlists.any { it.rel.startsWith("tel:") }) listOf(PlaylistGroup("pc", "komputer", ""), PlaylistGroup("tel", "telefon", "tel:"))
+            else emptyList()
+        }
+    } ?: emptyList()
 
     /** Grupy playlist z nazwami po zmianach z telefonu; starsza migawka – jedna grupa bez nazwy grupy. */
     fun playlistGroups(): List<PlaylistGroup> {
-        val base = withSnap { it.playlistGroups } ?: emptyList()
+        val base = snapGroups()
         if (base.isEmpty()) return listOf(PlaylistGroup("pc", "Playlisty", ""))
         val names = base.associate { it.id to it.name }.toMutableMap()
         for (op in plOps) if (op.type == "pl_group_rename" && op.playlist != null && op.extra != null) names[op.playlist] = op.extra
