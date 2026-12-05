@@ -1,5 +1,9 @@
 package io.github.senk39.droid39
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.Alignment
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -190,6 +194,11 @@ private fun Root() {
                 ) {
                     Box(Modifier.fillMaxSize().background(C39.Bg)) { PlayerScreen() }
                 }
+                // komunikaty w stylu aplikacji (np. „Dodano do kolejki” z przyciskiem „Pokaż kolejkę”) – nad mini-odtwarzaczem
+                io.github.senk39.droid39.ui.components.NoticeHost(
+                    Modifier.align(Alignment.BottomCenter).windowInsetsPadding(sideInsets())
+                        .navigationBarsPadding().padding(bottom = if (Nav.playerOpen) 24.dp else 80.dp),
+                )
             }
         }
     }

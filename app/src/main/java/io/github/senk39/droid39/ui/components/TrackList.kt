@@ -470,8 +470,8 @@ fun TrackActionsSheet(rows: List<TrackRow>, ctx: ListCtx, onDismiss: () -> Unit)
                     onDismiss()
                 }
             }
-            SheetItem(Icons39.PlaylistPlay, "Odtwórz następny") { player.playNext(rows); onDismiss() }
-            SheetItem(Icons39.Queue, "Dodaj do kolejki") { player.enqueue(rows); onDismiss() }
+            SheetItem(Icons39.PlaylistPlay, "Odtwórz następny") { addToQueue(rows, next = true); onDismiss() }
+            SheetItem(Icons39.Queue, "Dodaj do kolejki") { addToQueue(rows, next = false); onDismiss() }
             SheetItem(Icons39.PlaylistAdd, "Dodaj do playlisty…") { addToPl = true }
             if (ctx.playlistRel != null) {
                 SheetItem(Icons39.Remove, "Usuń z tej playlisty") {

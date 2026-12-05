@@ -77,7 +77,6 @@ fun SelectionBar(sel: TrackSelection, all: List<TrackRow>, ctx: ListCtx, modifie
     var delete by remember { mutableStateOf(false) }
     var hearts by remember { mutableStateOf(false) }
     val inPlaylist = ctx.playlistRel != null && remember(ctx.playlistRel) { g.library.playlistEditable(ctx.playlistRel) }
-    fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
     Column(
         modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp).clip(RoundedCornerShape(18.dp))
             .background(C39.Surface2).padding(horizontal = 6.dp, vertical = 6.dp),
@@ -97,10 +96,10 @@ fun SelectionBar(sel: TrackSelection, all: List<TrackRow>, ctx: ListCtx, modifie
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             BarAction(Icons39.PlaylistAdd, "Do playlisty") { addToPl = true }
             BarAction(Icons39.Queue, "Do kolejki") {
-                g.player.enqueue(rows); toast("Dodano do kolejki: ${T.tracks(rows.size)}"); sel.clear()
+                addToQueue(rows, next = false); sel.clear()
             }
             BarAction(Icons39.PlaylistPlay, "Następne") {
-                g.player.playNext(rows); toast("Zagrają jako następne: ${T.tracks(rows.size)}"); sel.clear()
+                addToQueue(rows, next = true); sel.clear()
             }
             BarAction(Icons39.Heart, "Serduszko") { hearts = true }
             BarAction(Icons39.Delete, if (inPlaylist) "Usuń z listy" else "Usuń") { delete = true }

@@ -387,10 +387,8 @@ private fun SeekBar(value: Float, max: Float, onChange: (Float) -> Unit, onDone:
 @Composable
 private fun TagActionsSheet(tag: io.github.senk39.droid39.data.TagRow, onDismiss: () -> Unit) {
     val g = App.graph
-    val ctx = androidx.compose.ui.platform.LocalContext.current
     val rows = rememberLoad("tag", tag.id) { g.library.tagTracks(tag.id) }
     var addPl by remember { mutableStateOf(false) }
-    fun toast(msg: String) = android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_SHORT).show()
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, containerColor = C39.Surface) {
         Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
             Text("Tag: ${tag.name}", Modifier.padding(horizontal = 20.dp, vertical = 6.dp), style = MaterialTheme.typography.titleMedium)
@@ -398,11 +396,11 @@ private fun TagActionsSheet(tag: io.github.senk39.droid39.data.TagRow, onDismiss
             Spacer(Modifier.height(6.dp))
             val r = rows.orEmpty()
             SheetItem(Icons39.PlaylistPlay, "Odtwórz wszystkie jako następne") {
-                if (r.isNotEmpty()) { g.player.playNext(r); toast("Zagrają jako następne: ${T.tracks(r.size)}") }
+                io.github.senk39.droid39.ui.components.addToQueue(r, next = true)
                 onDismiss()
             }
             SheetItem(Icons39.Queue, "Dodaj wszystkie do kolejki") {
-                if (r.isNotEmpty()) { g.player.enqueue(r); toast("Dodano do kolejki: ${T.tracks(r.size)}") }
+                io.github.senk39.droid39.ui.components.addToQueue(r, next = false)
                 onDismiss()
             }
             SheetItem(Icons39.PlaylistAdd, "Dodaj wszystkie do playlisty…") { if (r.isNotEmpty()) addPl = true }

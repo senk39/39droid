@@ -2,6 +2,7 @@
 
 package io.github.senk39.droid39.ui.screens
 
+import io.github.senk39.droid39.ui.components.addToQueue
 import io.github.senk39.droid39.ui.components.rememberDragReorder
 import io.github.senk39.droid39.ui.components.DragHandle
 import androidx.compose.runtime.toMutableStateList
@@ -113,7 +114,7 @@ fun SpecialScreen(kind: String) {
                 }
             })
         }
-        add("Dodaj wszystkie do kolejki" to { rows?.let { g.player.enqueue(it) } })
+        add("Dodaj wszystkie do kolejki" to { rows?.let { addToQueue(it, next = false) } })
     }
     Column(Modifier.fillMaxSize()) {
         TopBar(title)
@@ -218,7 +219,7 @@ fun PlaylistScreen(rel: String, title: String) {
             reorder = if (editable) ({ row, before -> g.scope.launch(Dispatchers.IO) { lib.movePlaylistTrack(rel, row, before) } }) else null,
             actions = buildList {
                 add((if (pinned) "Nie trzymaj offline" else "Zawsze na telefonie (offline)") to { g.offline.togglePlaylist(rel) })
-                add("Dodaj wszystkie do kolejki" to { rows?.let { g.player.enqueue(it) } })
+                add("Dodaj wszystkie do kolejki" to { rows?.let { addToQueue(it, next = false) } })
                 if (editable) {
                     add("Zmień kolejność utworów" to { reorder = true })
                     add("Zmień nazwę playlisty…" to { rename = true })

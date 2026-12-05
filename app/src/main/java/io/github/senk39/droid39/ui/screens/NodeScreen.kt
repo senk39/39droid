@@ -135,7 +135,7 @@ private fun TrackNode(node: NodeRow) {
         headerArt = node.art,
         actions = listOf(
             (if (pinned) "Nie trzymaj offline" else "Zawsze na telefonie (offline)") to { g.offline.toggleNode(node.path) },
-            "Dodaj wszystkie do kolejki" to { filtered?.let { g.player.enqueue(it) } },
+            "Dodaj wszystkie do kolejki" to { filtered?.let { io.github.senk39.droid39.ui.components.addToQueue(it, next = false) } },
         ),
         defaultSort = if (isAnime(node.path)) io.github.senk39.droid39.data.SortMode.TITLE else io.github.senk39.droid39.data.SortMode.DEFAULT,
         side = if (cols >= 2 && ll != null && roster != null && llIndex != null) ({ LoveLiveFilterBar(effective, folderGroup, roster, wide = true) }) else null,
