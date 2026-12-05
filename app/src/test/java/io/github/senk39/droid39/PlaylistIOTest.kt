@@ -24,7 +24,7 @@ class PlaylistIOTest {
 
     @Test
     fun parsesPhonePlaylist() {
-        val text = "﻿#EXTM3U\r\n#EXT-X-RATING:5\r\n0123-4567/Music/Love Live/Aqours/Aqours - No.10.mp3\r\n" +
+        val text = "${Char(0xFEFF)}#EXTM3U\r\n#EXT-X-RATING:5\r\n0123-4567/Music/Love Live/Aqours/Aqours - No.10.mp3\r\n" +
             "#EXTINF:215,Tytuł - Wykonawca\r\nVocaloid/x.mp3\r\n"
         val e = PlaylistIO.parse(text)
         assertEquals(listOf("0123-4567/Music/Love Live/Aqours/Aqours - No.10.mp3", "Vocaloid/x.mp3"), e.map { it.path })

@@ -42,7 +42,7 @@ object PlaylistIO {
         val out = ArrayList<RawEntry>()
         var title = ""
         for (raw in text.lineSequence()) {
-            val line = raw.trim().trimStart('﻿')
+            val line = raw.trim().trimStart(Char(0xFEFF))
             if (line.isEmpty()) continue
             if (line.startsWith("#")) {
                 if (line.startsWith("#EXTINF:", ignoreCase = true)) title = line.substring(8).substringAfter(',', "").trim()
