@@ -39,6 +39,9 @@ data class PlayerUi(
     val userQueue: List<Pair<Int, Int>> = emptyList(),
     /** Bieżący utwór pochodzi z kolejki użytkownika. */
     val currentQueued: Boolean = false,
+    /** Wybrana lista po kolejce: ile jej utworów zostało do odegrania i który zagra pierwszy (id utworu). */
+    val contextLeft: Int = 0,
+    val contextNextId: Int? = null,
 )
 
 /** Odtwarzany utwór (bez pozycji) – dla list, które nie muszą odświeżać się co pół sekundy. */
@@ -56,8 +59,16 @@ class PlayerConnection(private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var poll: Job? = null
     private val pending = ArrayList<(MediaController) -> Unit>()
-    /** Etykieta źródła odtwarzania (np. nazwa playlisty) – do nagłówka odtwarzacza. */
-    val source = MutableStateFlow("")
+    /**
+     * Etykieta źródła odtwarzania (np. nazwa playlisty) – do nagłówka odtwarzacza i ekranu kolejki. Zapamiętana
+     * między uruchomieniami (kolejka wraca po ponownym starcie aplikacji, więc i nazwa listy).
+     */
+    private val sourcePrefs = context.getSharedPreferences("player_source", Context.MODE_PRIVATE)
+    val source = MutableStateFlow(sourcePrefs.getString("label", "") ?: "")
+
+    init {
+        scope.launch { source.collect { sourcePrefs.edit().putString("label", it).apply() } }
+    }
 
     fun connect() {
         if (controller != null) return
@@ -116,6 +127,7 @@ class PlayerConnection(private val context: Context) {
         if (timelineChanged || key != userQueueKey) {
             userQueueKey = key
             userQueueCache = queuedUpcoming(c).map { it to (c.getMediaItemAt(it).mediaId.toIntOrNull() ?: -1) }
+            contextCache = contextUpcoming(c)
         }
         _now.value = NowPlaying(c.currentMediaItem?.mediaId?.toIntOrNull(), c.isPlaying)
         _ui.value = PlayerUi(
@@ -133,6 +145,8 @@ class PlayerConnection(private val context: Context) {
             error = c.playerError?.message,
             userQueue = userQueueCache,
             currentQueued = UserQueue.isMarked(c.currentMediaItem),
+            contextLeft = contextCache.first,
+            contextNextId = contextCache.second,
         )
         poll?.cancel()
         if (c.isPlaying) poll = scope.launch {
@@ -149,6 +163,28 @@ class PlayerConnection(private val context: Context) {
 
     private var userQueueKey: Triple<Int, Int, Boolean>? = null
     private var userQueueCache: List<Pair<Int, Int>> = emptyList()
+    private var contextCache: Pair<Int, Int?> = 0 to null
+
+    /** Utwory wybranej listy (bez kolejki użytkownika) po bieżącym: (ile, id pierwszego). */
+    private fun contextUpcoming(c: MediaController): Pair<Int, Int?> {
+        val tl = c.currentTimeline
+        if (tl.isEmpty) return 0 to null
+        val sh = c.shuffleModeEnabled
+        var count = 0
+        var first: Int? = null
+        var seen = 0
+        var i = tl.getNextWindowIndex(c.currentMediaItemIndex, Player.REPEAT_MODE_OFF, sh)
+        while (i != C.INDEX_UNSET && seen < tl.windowCount) {
+            val item = c.getMediaItemAt(i)
+            if (!UserQueue.isMarked(item)) {
+                count++
+                if (first == null) first = item.mediaId.toIntOrNull()
+            }
+            seen++
+            i = tl.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, sh)
+        }
+        return count to first
+    }
 
     /** Indeksy utworów kolejki użytkownika po bieżącym, w kolejności odtwarzania. */
     private fun queuedUpcoming(c: MediaController): List<Int> {

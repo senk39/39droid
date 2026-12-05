@@ -2,6 +2,7 @@
 
 package io.github.senk39.droid39.ui.screens
 
+import androidx.media3.common.Player
 import io.github.senk39.droid39.ui.components.addToQueue
 import io.github.senk39.droid39.ui.components.rememberDragReorder
 import io.github.senk39.droid39.ui.components.DragHandle
@@ -410,11 +411,19 @@ fun QueueScreen() {
     val rows = rememberLoad(queue) { g.library.tracks(queue.map { it.second }).associateBy { it.id } }
     val current = rememberLoad(ui.currentId) { ui.currentId?.let { g.library.track(it) } }
     val accent = LocalAccent.current
+    // co zagra po kolejce: przy „wróć do poprzedniej listy” – jej nazwa, ile utworów zostało i który będzie następny
+    val nextCtx = rememberLoad("ctxNext", ui.contextNextId) { ui.contextNextId?.let { g.library.track(it) } }
+    val listName = source.ifBlank { null }?.let { "„$it”" }
     val afterQueue = when (g.settings.queueEndAction) {
         "unlistened" -> "zacznie grać lista „Do odsłuchania”"
         "repeat" -> "kolejka zagra od nowa"
         "stop" -> "odtwarzanie się zatrzyma"
-        else -> "dalej zagra " + (source.ifBlank { "poprzednia lista" }.let { if (it == "poprzednia lista") it else "„$it”" })
+        else -> when {
+            ui.contextLeft > 0 -> "dalej zagra " + (listName ?: "poprzednia lista") + " (zostało: ${T.tracks(ui.contextLeft)})" +
+                (nextCtx?.let { ", najpierw „${it.title.ifEmpty { it.rel.substringAfterLast('/') }}” – ${it.artist}" } ?: "")
+            ui.repeat == Player.REPEAT_MODE_ALL -> (listName ?: "poprzednia lista") + " zagra od początku (powtarzanie)"
+            else -> "odtwarzanie się zatrzyma – " + (listName?.let { "w $it" } ?: "w poprzedniej liście") + " nie ma już dalszych utworów"
+        }
     }
     Column(Modifier.fillMaxSize()) {
         TopBar("Kolejka", extra = {
