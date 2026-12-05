@@ -2,6 +2,7 @@
 
 package io.github.senk39.droid39.ui.screens
 
+import kotlinx.coroutines.withContext
 import androidx.media3.common.Player
 import io.github.senk39.droid39.ui.components.addToQueue
 import io.github.senk39.droid39.ui.components.rememberDragReorder
@@ -131,66 +132,6 @@ fun SpecialScreen(kind: String) {
 }
 
 @Composable
-fun PlaylistsScreen() {
-    val g = App.graph
-    val lib = g.library
-    val snapV by lib.snapVersion.collectAsState()
-    val overlay by lib.overlayVersion.collectAsState()
-    val lists = rememberLoad(snapV, overlay) { lib.playlists() }
-    var create by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize()) {
-        TopBar("Playlisty", extra = { SmallIconButton(Icons39.Add, "Nowa playlista", tint = C39.Text) { create = true } })
-        if (lists == null) { Loading(); return@Column }
-        ScrollColumn {
-            items(lists, key = { it.rel }) { p ->
-                if (p.kind == "dir") {
-                    SectionTitle(p.rel.replace("/", " › "))
-                } else {
-                    val pinned = g.offline.isPlaylistPinned(p.rel)
-                    Row(
-                        Modifier.fillMaxWidth().clickable { Nav.go(Route.Playlist(p.rel, p.name)) }.padding(horizontal = 16.dp, vertical = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons39.PlaylistPlay, null, Modifier.size(24.dp), tint = LocalAccent.current)
-                        Spacer(Modifier.width(14.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(p.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(
-                                T.tracks(p.count) + (if (p.missing > 0) " · brakujących plików: ${p.missing}" else "") +
-                                    (if (p.kind == "local") " · utworzona na telefonie" else ""),
-                                color = C39.Text3, fontSize = 12.sp,
-                            )
-                        }
-                        if (pinned) Icon(Icons39.DownloadDone, "Offline", Modifier.size(18.dp), tint = LocalAccent.current)
-                    }
-                }
-            }
-        }
-    }
-    if (create) {
-        var name by remember { mutableStateOf("") }
-        var err by remember { mutableStateOf<String?>(null) }
-        AlertDialog(
-            onDismissRequest = { create = false },
-            title = { Text("Nowa playlista") },
-            text = {
-                Column {
-                    OutlinedTextField(name, { name = it; err = null }, label = { Text("Nazwa") }, singleLine = true)
-                    if (err != null) Text(err!!, color = C39.Warn, fontSize = 12.sp)
-                    Text("Playlista powstanie też na PC przy następnym imporcie zmian (sync39).", color = C39.Text3, fontSize = 12.sp)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    runCatching { lib.createPlaylist(name) }.onSuccess { create = false }.onFailure { err = it.message }
-                }) { Text("Utwórz") }
-            },
-            dismissButton = { TextButton(onClick = { create = false }) { Text("Anuluj") } },
-        )
-    }
-}
-
-@Composable
 fun PlaylistScreen(rel: String, title: String) {
     val g = App.graph
     val lib = g.library
@@ -202,6 +143,20 @@ fun PlaylistScreen(rel: String, title: String) {
     var reorder by rememberSaveable(rel) { mutableStateOf(false) }
     var rename by remember { mutableStateOf(false) }
     var delete by remember { mutableStateOf(false) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    // eksport do pliku .m3u8 (ścieżki jak w playlistach telefonu: od folderu kopii biblioteki na karcie)
+    val exporter = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("audio/x-mpegurl"),
+    ) { uri ->
+        if (uri != null) g.scope.launch(Dispatchers.IO) {
+            val msg = runCatching { "Zapisano utwory: ${io.github.senk39.droid39.ui.screens.exportPlaylistTo(ctx, lib, rel, uri)}" }
+                .getOrElse { "Błąd: ${it.message}" }
+            withContext(Dispatchers.Main) {
+                io.github.senk39.droid39.ui.components.Notices.show(
+                    io.github.senk39.droid39.ui.components.Notice("Eksport „$title”", msg, Icons39.PlaylistPlay))
+            }
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         if (reorder) {
             TopBar("Kolejność: $title", extra = {
@@ -221,6 +176,7 @@ fun PlaylistScreen(rel: String, title: String) {
             actions = buildList {
                 add((if (pinned) "Nie trzymaj offline" else "Zawsze na telefonie (offline)") to { g.offline.togglePlaylist(rel) })
                 add("Dodaj wszystkie do kolejki" to { rows?.let { addToQueue(it, next = false) } })
+                add("Eksportuj do pliku (.m3u8)…" to { exporter.launch("$title.m3u8") })
                 if (editable) {
                     add("Zmień kolejność utworów" to { reorder = true })
                     add("Zmień nazwę playlisty…" to { rename = true })
@@ -249,7 +205,7 @@ fun PlaylistScreen(rel: String, title: String) {
                         rename = false
                         // ten sam ekran pod nową ścieżką (stos nawigacji bez starej nazwy)
                         val i = Nav.stack.lastIndex
-                        if (i >= 0) Nav.stack[i] = Route.Playlist(newRel, newRel.substringAfterLast('/').substringBeforeLast('.'))
+                        if (i >= 0) Nav.stack[i] = Route.Playlist(newRel, io.github.senk39.droid39.data.PlPath.title(newRel))
                     }.onFailure { err = it.message }
                 }) { Text("Zmień") }
             },

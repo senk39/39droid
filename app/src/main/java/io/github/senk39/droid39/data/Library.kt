@@ -141,7 +141,7 @@ class Library(
                     if (op.extra == "1") plays[tid] = (plays[tid] ?: 0) + 1
                     last[tid] = maxOf(last[tid] ?: 0L, op.ts)
                 }
-                "pl_add", "pl_remove", "pl_create", "pl_rename", "pl_delete", "pl_move" -> pl += op
+                "pl_add", "pl_remove", "pl_create", "pl_rename", "pl_delete", "pl_move", "pl_mkdir", "pl_group_rename" -> pl += op
             }
         }
         heartOv = hearts; markOv = marks; playOv = plays; lastPlayOv = last; plOps = pl
@@ -234,11 +234,76 @@ class Library(
     private fun cleanPlaylistName(name: String): String =
         name.map { if (it in "<>:\"/\\|?*" || it.code < 32) '_' else it }.joinToString("").trim().trimEnd('.')
 
-    fun createPlaylist(name: String, folder: String = ""): String {
+    // ---------------------------------------------------------------- grupy i foldery playlist
+    /** PC rozumie grupy playlist („komputer”, „telefon”) – migawka z 39player 2.4+. */
+    fun playlistGroupsSupported(): Boolean = withSnap { it.playlistGroups.isNotEmpty() } ?: false
+
+    /** Grupy playlist z nazwami po zmianach z telefonu; starsza migawka – jedna grupa bez nazwy grupy. */
+    fun playlistGroups(): List<PlaylistGroup> {
+        val base = withSnap { it.playlistGroups } ?: emptyList()
+        if (base.isEmpty()) return listOf(PlaylistGroup("pc", "Playlisty", ""))
+        val names = base.associate { it.id to it.name }.toMutableMap()
+        for (op in plOps) if (op.type == "pl_group_rename" && op.playlist != null && op.extra != null) names[op.playlist] = op.extra
+        return base.map { it.copy(name = names[it.id] ?: it.name) }
+    }
+
+    /** Zmiana nazwy grupy playlist (trafia do 39player – nazwa zmienia się też na PC). */
+    fun renamePlaylistGroup(gid: String, name: String) {
+        val clean = name.trim()
+        require(clean.isNotEmpty()) { "Podaj nazwę grupy." }
+        require(clean.length <= 60) { "Nazwa grupy jest za długa (najwyżej 60 znaków)." }
+        local.addOp("pl_group_rename", null, null, gid, 0, clean)
+        changed()
+    }
+
+    /** Gdzie powstają nowe playlisty z telefonu: korzeń grupy „telefon” (gdy PC ją zna). */
+    fun defaultPlaylistFolder(): String = if (playlistGroupsSupported()) "tel:" else ""
+
+    /** Foldery playlist (ścieżki z przedrostkiem grupy): z PC i utworzone na telefonie. */
+    fun playlistFolders(): List<String> {
+        val out = LinkedHashSet<String>()
+        withSnap { s -> s.playlists.filter { it.kind == "dir" }.forEach { out += it.rel } }
+        for (op in plOps) if (op.type == "pl_mkdir") op.playlist?.let { f ->
+            // także foldery pośrednie („tel:A/B” → „tel:A”)
+            var cur = f
+            while (!PlPath.isGroupRoot(cur)) { out += cur; cur = PlPath.parent(cur) }
+        }
+        for (st in plStates(withSnap { it.playlists } ?: emptyList()).values) {
+            var cur = PlPath.parent(st.rel)
+            while (!PlPath.isGroupRoot(cur)) { out += cur; cur = PlPath.parent(cur) }
+        }
+        return out.toList()
+    }
+
+    /** Nowy folder playlist w [parent] (korzeń grupy, np. „tel:”, albo inny folder). Zwraca jego ścieżkę. */
+    fun createPlaylistFolder(parent: String, name: String): String {
+        val clean = cleanPlaylistName(name)
+        require(clean.isNotEmpty()) { "Podaj nazwę folderu." }
+        val rel = PlPath.join(parent, clean)
+        require(playlistFolders().none { it.equals(rel, true) }) { "Folder „$clean” już istnieje." }
+        local.addOp("pl_mkdir", null, null, rel, 0)
+        changed()
+        return rel
+    }
+
+    /** Wolna nazwa playlisty w folderze (dopisuje „(2)”, „(3)”…). */
+    fun uniquePlaylistName(folder: String, name: String): String {
+        val base = cleanPlaylistName(name).ifEmpty { "playlista" }
+        val taken = playlists(includeHidden = true).map { it.rel.lowercase() }.toHashSet()
+        var cand = base
+        var n = 2
+        while (PlPath.join(folder, "$cand.m3u8").lowercase() in taken) cand = "$base (${n++})"
+        return cand
+    }
+
+    /** Ścieżki wszystkich utworów – do dopasowania importowanych playlist. */
+    fun allTrackRels(): Map<Int, String> = withSnap { it.allRels() } ?: emptyMap()
+
+    fun createPlaylist(name: String, folder: String = defaultPlaylistFolder()): String {
         val clean = cleanPlaylistName(name)
         require(clean.isNotEmpty()) { "Podaj nazwę playlisty." }
         val file = if (clean.endsWith(".m3u8", true) || clean.endsWith(".m3u", true)) clean else "$clean.m3u8"
-        val rel = if (folder.isNotEmpty()) "$folder/$file" else file
+        val rel = PlPath.join(folder, file)
         require(playlists().none { it.rel.equals(rel, true) }) { "Playlista „$clean” już istnieje." }
         local.addOp("pl_create", null, null, rel, 0)
         changed()
@@ -251,8 +316,7 @@ class Library(
         require(clean.isNotEmpty()) { "Podaj nazwę playlisty." }
         val ext = "." + rel.substringAfterLast('.', "m3u8")
         val file = if (clean.endsWith(".m3u8", true) || clean.endsWith(".m3u", true)) clean else clean + ext
-        val folder = rel.substringBeforeLast('/', "")
-        val newRel = if (folder.isNotEmpty()) "$folder/$file" else file
+        val newRel = PlPath.join(PlPath.parent(rel), file)
         if (newRel == rel) return rel
         require(newRel.equals(rel, true) || playlists(includeHidden = true).none { it.rel.equals(newRel, true) }) {
             "Playlista „${file.substringBeforeLast('.')}” już istnieje."
@@ -312,14 +376,14 @@ class Library(
             if (p.kind == "dir") { out += p; continue }
             val st = byOrigin[p.rel.lowercase()] ?: continue                     // usunięta na telefonie
             out += if (st.rel == p.rel && st.ops.isEmpty()) p
-            else p.copy(rel = st.rel, name = st.rel.substringAfterLast('/').substringBeforeLast('.'),
+            else p.copy(rel = st.rel, name = PlPath.title(st.rel), folder = PlPath.parent(st.rel),
                 count = playlistTrackIds(st.rel).size)
         }
         var fake = -1
         for (st in states.values) {
             if (st.origin != null) continue
-            out += PlaylistRow(fake--, st.rel, st.rel.substringAfterLast('/').substringBeforeLast('.'),
-                st.rel.substringBeforeLast('/', ""), "local", false, playlistTrackIds(st.rel).size, 0)
+            out += PlaylistRow(fake--, st.rel, PlPath.title(st.rel), PlPath.parent(st.rel), "local", false,
+                playlistTrackIds(st.rel).size, 0)
         }
         return out
     }

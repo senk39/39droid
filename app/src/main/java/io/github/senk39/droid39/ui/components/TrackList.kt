@@ -546,6 +546,7 @@ fun AddToPlaylistDialog(rows: List<TrackRow>, onDone: () -> Unit) {
     var newName by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     val lists = rememberLoad("pl") { lib.playlists().filter { it.kind == "pl" || it.kind == "local" } }
+    val groups = rememberLoad("plg") { lib.playlistGroups() } ?: emptyList()
     val scope = rememberCoroutineScope()
     AlertDialog(
         onDismissRequest = onDone,
@@ -555,9 +556,18 @@ fun AddToPlaylistDialog(rows: List<TrackRow>, onDone: () -> Unit) {
                 OutlinedTextField(newName, { newName = it; error = null }, Modifier.fillMaxWidth(), label = { Text("Nowa playlista") }, singleLine = true)
                 if (error != null) Text(error!!, color = C39.Warn, fontSize = 12.sp)
                 Spacer(Modifier.height(8.dp))
-                lists?.forEach { p ->
+                // playlisty pogrupowane: „komputer”, „telefon” (nowa playlista powstaje w grupie „telefon”)
+                val byGroup = lists.orEmpty().groupBy { io.github.senk39.droid39.data.PlPath.group(it.rel) }
+                lists?.sortedBy { p -> groups.indexOfFirst { it.id == io.github.senk39.droid39.data.PlPath.group(p.rel) } }?.forEachIndexed { i, p ->
+                    val gid = io.github.senk39.droid39.data.PlPath.group(p.rel)
+                    val prev = lists.sortedBy { q -> groups.indexOfFirst { it.id == io.github.senk39.droid39.data.PlPath.group(q.rel) } }.getOrNull(i - 1)
+                    if (groups.size > 1 && byGroup.size > 0 && (prev == null || io.github.senk39.droid39.data.PlPath.group(prev.rel) != gid)) {
+                        Text(groups.firstOrNull { it.id == gid }?.name?.uppercase() ?: gid, Modifier.padding(top = 10.dp, bottom = 2.dp),
+                            color = LocalAccent.current, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    val sub = io.github.senk39.droid39.data.PlPath.rest(p.folder)
                     Text(
-                        (if (p.folder.isNotEmpty()) p.folder + " / " else "") + p.name + "  (${p.count})",
+                        (if (sub.isNotEmpty()) sub.replace("/", " › ") + " / " else "") + p.name + "  (${p.count})",
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable {
                             scope.launch(Dispatchers.IO) { lib.addToPlaylist(p.rel, rows) }
                             onDone()

@@ -16,6 +16,8 @@ class SnapshotDb private constructor(private val db: SQLiteDatabase, val file: F
     private val childrenOf: Map<Int, List<NodeRow>>
     val nodeByPath: Map<String, NodeRow>
     val playlists: List<PlaylistRow>
+    /** Grupy playlist (sync39 z 39player 2.4+); starsze migawki – pusta lista. */
+    val playlistGroups: List<PlaylistGroup>
     val tags: Map<Long, TagRow>
     val vdbNone: Set<Int>
     val stars: List<Star>
@@ -56,6 +58,13 @@ class SnapshotDb private constructor(private val db: SQLiteDatabase, val file: F
                 )
             }
         }
+        playlistGroups = runCatching {
+            ArrayList<PlaylistGroup>().also { l ->
+                db.rawQuery("SELECT id, name, prefix FROM playlist_group ORDER BY pos", null).use { c ->
+                    while (c.moveToNext()) l += PlaylistGroup(c.getString(0), c.getString(1), c.getString(2) ?: "")
+                }
+            }
+        }.getOrDefault(emptyList())
         tags = HashMap<Long, TagRow>().also { m ->
             db.rawQuery("SELECT id, name, category, count, likes FROM tag", null).use { c ->
                 while (c.moveToNext()) m[c.getLong(0)] = TagRow(c.getLong(0), c.getString(1), c.getString(2) ?: "", c.getInt(3), c.getInt(4))
@@ -203,6 +212,11 @@ class SnapshotDb private constructor(private val db: SQLiteDatabase, val file: F
      * Zawartość folderu biblioteki `dir` („” – folder główny): podfoldery z liczbą utworów w całym poddrzewie
      * i ID utworów leżących bezpośrednio w folderze (w kolejności nazw plików).
      */
+    /** Ścieżki wszystkich utworów (id → ścieżka względem folderu muzyki) – do dopasowania importowanych playlist. */
+    fun allRels(): Map<Int, String> = HashMap<Int, String>().also { m ->
+        db.rawQuery("SELECT id, rel FROM track", null).use { c -> while (c.moveToNext()) m[c.getInt(0)] = c.getString(1) }
+    }
+
     fun folderListing(dir: String): Pair<List<Pair<String, Int>>, List<Int>> {
         val prefix = if (dir.isEmpty()) "" else "$dir/"
         val subs = HashMap<String, Int>()

@@ -52,6 +52,8 @@ class ProtocolTest {
             LocalDb.Op(48, 1795000070500, "pl_move", 1001, rel1, "Z telefonu/Na drogę.m3u8", 1002, rel2),
             LocalDb.Op(49, 1795000080500, "pl_rename", null, null, "Z telefonu/Na drogę.m3u8", 0, "Z telefonu/W drogę.m3u8"),
             LocalDb.Op(50, 1795000090500, "pl_delete", null, null, "Ulubione.m3u8", 0, null),
+            LocalDb.Op(51, 1795000095500, "pl_mkdir", null, null, "tel:Na wyjazd", 0, null),
+            LocalDb.Op(52, 1795000098500, "pl_group_rename", null, null, "tel", 0, "Mój telefon"),
         )
         val got = Protocol.journal(ops, dev, "Galaxy A55", "39droid 0.1.0", 1795000100.25)
         assertEquals(norm(json("journal.json")), norm(JSONObject(got.toString(1))))

@@ -211,7 +211,16 @@ Testy: `cd pc && python -m unittest discover -s tests -v` (działają na kopii d
 Playlisty z telefonu: nowa playlista, dodawanie i usuwanie utworów, zmiana kolejności (Więcej → Zmień kolejność
 utworów: przeciąganie za uchwyt albo strzałki; w menu utworu – na początek / na koniec), zmiana nazwy i usunięcie
 playlisty (na PC plik trafia do Kosza). Playlist systemowych (Najlepsze, Polubione, Do odsłuchania) nie zmienia się
-bezpośrednio – idą przez serduszka. Pozostałości przerwanych zapisów (`*.tmp` na NAS, niedokończone pobranie biblioteki
+bezpośrednio – idą przez serduszka.
+
+Grupy playlist (39player 2.4+): **komputer** – folder playlist 39player, **telefon** – osobny folder „playlists telefon”
+(ścieżki playlist z przedrostkiem `tel:`). Na telefonie playlisty są pogrupowane, z folderami (nowy folder, nowa
+playlista w folderze); nowe playlisty z telefonu trafiają do grupy „telefon”. Nazwy grup zmienia się na PC (menu grupy)
+albo na telefonie (ołówek przy nazwie) – zmiana trafia na drugą stronę. Kolejność utworów w playlistach ustala telefon
+(przeciąganie za uchwyt); posortowany widok na PC jej nie zmienia. Import plików `.m3u8` / `.m3u` (39droid: Playlisty →
+Więcej → Importuj; 39player: menu grupy → Importuj playlisty) dopasowuje ścieżki z telefonu (`0123-4567/Music/…`)
+do biblioteki, także przeniesione i przemianowane pliki, i pokazuje raport; eksport zapisuje playlistę z takimi
+ścieżkami (telefon) albo ścieżkami PC. Pozostałości przerwanych zapisów (`*.tmp` na NAS, niedokończone pobranie biblioteki
 na telefonie) są sprzątane automatycznie.
 
 Formaty plików wymienianych przez NAS mają wzorce w `protocol/` (opis: `protocol/README.md`) – sprawdzają je testy

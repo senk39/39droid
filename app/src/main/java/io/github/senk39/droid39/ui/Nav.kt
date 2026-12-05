@@ -12,6 +12,7 @@ sealed interface Route {
     data class Multi(val label: String, val paths: List<String>) : Route
     data object Playlists : Route
     data class Playlist(val rel: String, val title: String) : Route
+    data class PlaylistFolder(val rel: String, val title: String) : Route
     /** unl, best, liked, recent, played, all, offline */
     data class Special(val kind: String) : Route
     data object Tags : Route

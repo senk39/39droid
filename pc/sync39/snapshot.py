@@ -60,6 +60,7 @@ CREATE TABLE playlist(
 CREATE TABLE playlist_track(playlist_id INTEGER NOT NULL, pos INTEGER NOT NULL, track_id INTEGER NOT NULL,
     PRIMARY KEY(playlist_id, pos)) WITHOUT ROWID;
 CREATE INDEX playlist_track_track ON playlist_track(track_id);
+CREATE TABLE playlist_group(id TEXT PRIMARY KEY, name TEXT NOT NULL, prefix TEXT NOT NULL, pos INTEGER NOT NULL);
 CREATE TABLE unlistened(track_id INTEGER PRIMARY KEY, pos INTEGER NOT NULL, added REAL,
     best INTEGER NOT NULL DEFAULT 0, liked INTEGER NOT NULL DEFAULT 0, listened INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE commit_log(id INTEGER PRIMARY KEY, ts REAL, items TEXT);
@@ -251,15 +252,22 @@ def build(lib, cfg: dict, out_path: str, applied: dict | None = None, log=print)
         if name and name not in have and lib.playlist_path(name) and os.path.exists(lib.playlist_path(name)):
             entries.append(("pl", name))
     pl_rows, pt_rows = [], []
+    # grupy playlist („komputer”, „telefon”): ścieżki grupy „telefon” mają przedrostek „tel:”; folder playlisty
+    # (kolumna folder) zawiera przedrostek grupy – „tel:” to korzeń grupy, „tel:Folder” – jej podfolder
+    names = lib.group_names() if hasattr(lib, "group_names") else {"pc": "komputer"}
+    con.executemany("INSERT INTO playlist_group VALUES(?,?,?,?)",
+                    [(gid, gname, "" if gid == "pc" else f"{gid}:", gpos) for gpos, (gid, gname) in enumerate(names.items())])
     for pos, (kind, r) in enumerate(entries):
-        folder, _, name = r.rpartition("/")
+        gpre = "tel:" if r.startswith("tel:") else ""
+        folder, _, name = r[len(gpre):].rpartition("/")
+        folder = gpre + folder
         pid = pos + 1
         if kind == "dir":
             pl_rows.append((pid, r, name, folder, "dir", 0, pos, 0, 0))
             continue
         ids, missing = lib.playlist_ids(r)
         ids = [i for i in ids if i in exported]
-        sk = special_kind.get(r.casefold()) if not folder else None
+        sk = special_kind.get(r.casefold()) if not folder else None              # tylko korzeń grupy „komputer”
         hidden = 1 if sk else 0
         title = name.rsplit(".", 1)[0]
         pl_rows.append((pid, r, title, folder, sk or "pl", hidden, pos, len(ids), missing))
@@ -403,7 +411,7 @@ def build(lib, cfg: dict, out_path: str, applied: dict | None = None, log=print)
 # Często zmieniane części migawki: serduszka, odtworzenia, playlisty, „Do odsłuchania”, gwiazdki, potwierdzenia
 # zmian z telefonu. Gdy zmieniło się tylko to, telefon pobiera mały plik stanu (kilkaset kB) zamiast całej biblioteki
 # (kilkanaście MB) – także przez sieć komórkową.
-STATE_TABLES = ("playlist", "playlist_track", "unlistened", "commit_log", "star", "applied")
+STATE_TABLES = ("playlist", "playlist_track", "playlist_group", "unlistened", "commit_log", "star", "applied")
 STATE_COLUMNS = {"track": ("heart", "play_count", "last_played"), "node": ("likes",), "tag": ("likes",)}
 STATE_FORMAT = 1
 

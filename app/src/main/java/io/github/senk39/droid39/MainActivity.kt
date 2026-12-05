@@ -222,6 +222,7 @@ private fun Screen(r: Route) = key(r) {
         is Route.Multi -> MultiScreen(r.label, r.paths)
         Route.Playlists -> PlaylistsScreen()
         is Route.Playlist -> PlaylistScreen(r.rel, r.title)
+        is Route.PlaylistFolder -> io.github.senk39.droid39.ui.screens.PlaylistFolderScreen(r.rel, r.title)
         is Route.Special -> SpecialScreen(r.kind)
         Route.Tags -> TagsScreen()
         is Route.Tag -> TagScreen(r.id)

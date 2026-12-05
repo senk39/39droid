@@ -357,6 +357,17 @@ class SyncManager(
                 db.beginTransaction()
                 try {
                     for (q in Protocol.APPLY_STATE) db.execSQL(q)
+                    // grupy playlist (sync39 z 39player 2.4+)
+                    fun has(schema: String) = db.rawQuery(
+                        "SELECT 1 FROM $schema.sqlite_master WHERE type='table' AND name='playlist_group'", null,
+                    ).use { it.moveToFirst() }
+                    if (has("st")) {
+                        // biblioteka sprzed grup (pełna migawka się nie zmieniła) – tabela powstaje tutaj
+                        if (!has("main")) db.execSQL("CREATE TABLE main.playlist_group(id TEXT PRIMARY KEY, name TEXT NOT NULL, " +
+                            "prefix TEXT NOT NULL, pos INTEGER NOT NULL)")
+                        db.execSQL("DELETE FROM main.playlist_group")
+                        db.execSQL("INSERT INTO main.playlist_group SELECT * FROM st.playlist_group")
+                    }
                     db.setTransactionSuccessful()
                 } finally {
                     db.endTransaction()

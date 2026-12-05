@@ -40,7 +40,10 @@ object Protocol {
                     e.put("tracks", JSONArray().put(op.trackId))
                     e.put("rels", JSONArray().put(op.rel))
                 }
-                "pl_create", "pl_delete" -> e.put("playlist", op.playlist)
+                "pl_create", "pl_delete", "pl_mkdir" -> e.put("playlist", op.playlist)
+                "pl_group_rename" -> {
+                    e.put("group", op.playlist); e.put("name", op.extra)
+                }
                 "pl_rename" -> {
                     e.put("playlist", op.playlist); e.put("new_playlist", op.extra)
                 }

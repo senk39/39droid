@@ -5,7 +5,7 @@
  "app": "39droid 0.1.0",
  "created": 1795000100.25,
  "first_seq": 41,
- "last_seq": 50,
+ "last_seq": 52,
  "events": [
   {
    "seq": 41,
@@ -99,6 +99,19 @@
    "ts": 1795000090.5,
    "type": "pl_delete",
    "playlist": "Ulubione.m3u8"
+  },
+  {
+   "seq": 51,
+   "ts": 1795000095.5,
+   "type": "pl_mkdir",
+   "playlist": "tel:Na wyjazd"
+  },
+  {
+   "seq": 52,
+   "ts": 1795000098.5,
+   "type": "pl_group_rename",
+   "group": "tel",
+   "name": "Mój telefon"
   }
  ]
 }

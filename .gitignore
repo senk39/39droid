@@ -23,3 +23,6 @@ __pycache__/
 .DS_Store
 Thumbs.db
 /pc/sync39.log
+
+# Raporty (np. importu playlist) – dane użytkownika
+/raporty/

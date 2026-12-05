@@ -45,6 +45,9 @@ data class NodeRow(
     val isAggregate get() = !hasTracks
 }
 
+/** Grupa playlist („komputer”, „telefon”): [prefix] – przedrostek ścieżek jej playlist („” albo „tel:”). */
+data class PlaylistGroup(val id: String, val name: String, val prefix: String)
+
 data class PlaylistRow(
     val id: Int,
     val rel: String,

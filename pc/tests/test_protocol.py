@@ -81,7 +81,19 @@ class FakeLib:
         self.calls.append(("set_mark", list(ids), kind, value))
 
     def playlist_path(self, rel):
+        if rel.startswith("tel:"):                                      # grupa „telefon” – osobny folder
+            rest = rel[4:]
+            return os.path.join(self.dir + "_tel", *rest.split("/")) if rest else self.dir + "_tel"
         return os.path.join(self.dir, *rel.split("/"))
+
+    def create_playlist_folder(self, name, parent=""):
+        self.calls.append(("create_playlist_folder", name, parent))
+        rel = (parent + name) if parent.endswith(":") else (f"{parent}/{name}" if parent else name)
+        os.makedirs(self.playlist_path(rel))
+        return rel
+
+    def set_group_name(self, gid, name):
+        self.calls.append(("set_group_name", gid, name))
 
     def create_playlist(self, name, folder=""):
         self.calls.append(("create_playlist", name, folder))
@@ -154,12 +166,12 @@ class ProtocolTest(unittest.TestCase):
         DL = self.DL
         d = os.path.join(self.sync, "inbox", "0123456789abcdef")
         os.makedirs(d)
-        shutil.copy(os.path.join(PROTOCOL, "journal.json"), os.path.join(d, "j-0000000041-0000000050.json"))
+        shutil.copy(os.path.join(PROTOCOL, "journal.json"), os.path.join(d, "j-0000000041-0000000052.json"))
         events, name, ok = DL.read_events(DL.pending(self.sync)["0123456789abcdef"], 0)
-        self.assertEqual((len(events), name, len(ok)), (10, "Galaxy A55", 1))
+        self.assertEqual((len(events), name, len(ok)), (12, "Galaxy A55", 1))
         self.assertTrue({e["type"] for e in events} <= DL.KNOWN)
         last, stats = DL.apply_collected(self.lib, DL.collect(self.sync), log=lambda s: None)
-        self.assertEqual(last, {"0123456789abcdef": 50})
+        self.assertEqual(last, {"0123456789abcdef": 52})
         self.assertFalse({"nieznane", "błędy", "brak utworu"} & set(stats), stats)
         self.assertEqual(DL.load_rejected(self.sync, "0123456789abcdef"), [])
         calls = [c for c in self.lib.calls if c[0] != "touch_hearts"]
@@ -173,6 +185,8 @@ class ProtocolTest(unittest.TestCase):
             ("move_in_playlist", "Z telefonu/Na drogę.m3u8", 1001, 1002),
             ("rename_playlist_item", "Z telefonu/Na drogę.m3u8", "W drogę.m3u8"),
             ("delete_playlists", ["Ulubione.m3u8"]),
+            ("create_playlist_folder", "Na wyjazd", "tel:"),
+            ("set_group_name", "tel", "Mój telefon"),
         ])
         self.assertIn(("touch_hearts", [1001], 1795000000.5), self.lib.calls)   # chwila kliknięcia na telefonie
         self.assertEqual(self.lib.con.execute("SELECT play_count FROM tracks WHERE id=1001").fetchone()[0], 1)

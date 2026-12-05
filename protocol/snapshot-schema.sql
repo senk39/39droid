@@ -41,6 +41,7 @@ CREATE TABLE playlist(
 CREATE TABLE playlist_track(playlist_id INTEGER NOT NULL, pos INTEGER NOT NULL, track_id INTEGER NOT NULL,
     PRIMARY KEY(playlist_id, pos)) WITHOUT ROWID;
 CREATE INDEX playlist_track_track ON playlist_track(track_id);
+CREATE TABLE playlist_group(id TEXT PRIMARY KEY, name TEXT NOT NULL, prefix TEXT NOT NULL, pos INTEGER NOT NULL);
 CREATE TABLE unlistened(track_id INTEGER PRIMARY KEY, pos INTEGER NOT NULL, added REAL,
     best INTEGER NOT NULL DEFAULT 0, liked INTEGER NOT NULL DEFAULT 0, listened INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE commit_log(id INTEGER PRIMARY KEY, ts REAL, items TEXT);
