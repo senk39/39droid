@@ -2,6 +2,9 @@
 
 package io.github.senk39.droid39.ui.screens
 
+import io.github.senk39.droid39.ui.components.rememberDragReorder
+import io.github.senk39.droid39.ui.components.DragHandle
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -211,6 +214,8 @@ fun PlaylistScreen(rel: String, title: String) {
         TopBar(title)
         TrackListScreen(
             rows, ListCtx(title, playlistRel = rel), title,
+            // własne playlisty: kolejność zmieniana przeciąganiem za uchwyt bezpośrednio na liście
+            reorder = if (editable) ({ row, before -> g.scope.launch(Dispatchers.IO) { lib.movePlaylistTrack(rel, row, before) } }) else null,
             actions = buildList {
                 add((if (pinned) "Nie trzymaj offline" else "Zawsze na telefonie (offline)") to { g.offline.togglePlaylist(rel) })
                 add("Dodaj wszystkie do kolejki" to { rows?.let { g.player.enqueue(it) } })
@@ -415,7 +420,14 @@ fun QueueScreen() {
             if (queue.isNotEmpty()) SmallIconButton(Icons39.Close, "Wyczyść kolejkę", tint = C39.Text) { g.player.clearQueue() }
         })
         if (rows == null) { Loading(); return@Column }
-        ScrollColumn {
+        // przeciąganie za uchwyt: lista lokalnie zmienia się od razu, po puszczeniu – polecenie dla odtwarzacza
+        val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+        val reorder = rememberDragReorder(listState)
+        val order = remember(queue) { queue.toMutableStateList() }
+        reorder.keys = order.map { (idx, id) -> "q$idx-$id" }
+        reorder.onSwap = { from, to -> order.add(to, order.removeAt(from)) }
+        reorder.onDrop = { from, to -> g.player.queueMove(from, to) }
+        ScrollColumn(state = listState) {
             if (current != null) {
                 item(key = "now-t") {
                     SectionTitle(if (ui.currentQueued) "Teraz gra – z kolejki" else "Teraz gra" + (if (source.isNotBlank()) " – $source" else ""))
@@ -429,12 +441,17 @@ fun QueueScreen() {
                 }
             } else {
                 item(key = "next-t") { SectionTitle("Następne w kolejce (${queue.size})") }
-                itemsIndexed(queue, key = { i, (idx, id) -> "q$idx-$id-$i" }) { i, (idx, id) ->
+                itemsIndexed(order, key = { _, (idx, id) -> "q$idx-$id" }) { i, (idx, id) ->
                     val r = rows[id] ?: return@itemsIndexed
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("${i + 1}", Modifier.width(40.dp).padding(start = 12.dp), color = C39.Text3, fontSize = 12.sp)
+                    val key = "q$idx-$id"
+                    Row(
+                        reorder.itemModifier(key).background(if (reorder.draggingKey == key) C39.Surface2 else C39.Bg),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("${i + 1}", Modifier.width(36.dp).padding(start = 12.dp), color = C39.Text3, fontSize = 12.sp)
                         Column(Modifier.weight(1f)) { TrackRowView(r, ListCtx("Kolejka")) { g.player.skipTo(idx) } }
                         SmallIconButton(Icons39.Close, "Usuń z kolejki", tint = C39.Text3, size = 18.dp) { g.player.remove(idx) }
+                        DragHandle(reorder, key)
                     }
                 }
                 item(key = "after") {

@@ -254,6 +254,12 @@ class PlayerConnection(private val context: Context) {
     fun seekTo(ms: Long) = withController { it.seekTo(ms) }
     fun skipTo(index: Int) = withController { it.seekToDefaultPosition(index); it.play() }
     fun remove(index: Int) = withController { it.removeMediaItem(index) }
+
+    /** Zmiana kolejności kolejki użytkownika: pozycja [from] → [to] (jak na ekranie „Kolejka”). */
+    fun queueMove(from: Int, to: Int) = withController { c ->
+        val args = android.os.Bundle().apply { putInt("from", from); putInt("to", to) }
+        c.sendCustomCommand(SessionCommand(PlaybackService.CMD_QUEUE_MOVE, android.os.Bundle.EMPTY), args)
+    }
     fun move(from: Int, to: Int) = withController { it.moveMediaItem(from, to) }
     /** Usuwa kolejkę użytkownika (wybrana lista gra dalej). */
     fun clearQueue() = withController { c ->

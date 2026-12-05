@@ -107,6 +107,25 @@ class UserQueue(private val player: ExoPlayer) {
         update()
     }
 
+    /**
+     * Zmiana kolejności kolejki: utwór z pozycji [from] na pozycję [to] (pozycje w kolejności odtwarzania, jak na
+     * ekranie „Kolejka”). Bez losowania – przeniesienie na liście; z losowaniem – zmiana kolejności losowania.
+     */
+    fun move(from: Int, to: Int) {
+        val q = upcoming().filter { isQueued(it) }
+        if (from !in q.indices || to !in q.indices || from == to) return
+        if (!player.shuffleModeEnabled) {
+            player.moveMediaItem(q[from], q[to])
+        } else {
+            val seq = shuffleSequence().toMutableList()
+            val slots = q.map { seq.indexOf(it) }
+            val reordered = q.toMutableList().apply { add(to, removeAt(from)) }
+            slots.forEachIndexed { k, s -> if (s >= 0) seq[s] = reordered[k] }
+            player.setShuffleOrder(ShuffleOrder.DefaultShuffleOrder(seq.toIntArray(), Random.nextLong()))
+        }
+        update()
+    }
+
     /** Usunięcie całej kolejki (bez bieżącego utworu) – „Wyczyść kolejkę”. */
     fun clear() {
         val cur = player.currentMediaItemIndex

@@ -2,6 +2,7 @@
 
 package io.github.senk39.droid39.ui.components
 
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -115,6 +116,11 @@ fun TrackListScreen(
     side: (@Composable () -> Unit)? = null,
     /** Sortowanie na start (np. w Anime – alfabetycznie). */
     defaultSort: SortMode = SortMode.DEFAULT,
+    /**
+     * Zmiana kolejności przeciąganiem za uchwyt (utwór, utwór przed którym ma stanąć – null: na koniec). Uchwyty są
+     * widoczne przy domyślnym sortowaniu, bez filtra i zaznaczania, w jednej kolumnie.
+     */
+    reorder: ((TrackRow, TrackRow?) -> Unit)? = null,
 ) {
     var sort by rememberSaveable(title) { mutableStateOf(defaultSort) }
     var desc by rememberSaveable(title) { mutableStateOf(false) }
@@ -144,6 +150,14 @@ fun TrackListScreen(
             if (all.isNotEmpty()) player.play(all, 0, shuffle, ctx.label)
         }
     }
+    // przeciąganie za uchwyt (np. własna playlista): lokalna kolejność zmienia się od razu, po puszczeniu – zapis
+    val canReorder = reorder != null && sort == SortMode.DEFAULT && filter.isEmpty() && cols == 1 && !selection.active &&
+        !sorted.isNullOrEmpty()
+    val drag = rememberDragReorder(state)
+    val dragRows = remember(sorted) { sorted.orEmpty().mapIndexed { i, r -> "${r.id}#$i" to r }.toMutableStateList() }
+    drag.keys = dragRows.map { it.first }
+    drag.onSwap = { from, to -> dragRows.add(to, dragRows.removeAt(from)) }
+    drag.onDrop = { _, to -> reorder?.invoke(dragRows[to].second, dragRows.getOrNull(to + 1)?.second) }
     Box(Modifier.fillMaxSize()) {
     ScrollbarBox(state) { LazyColumn(state = state, contentPadding = PaddingValues(bottom = if (selection.active) 190.dp else 96.dp)) {
         item(key = "__head") {
@@ -179,6 +193,17 @@ fun TrackListScreen(
             sorted == null -> item { Loading() }
             sorted.isEmpty() -> if (emptyText.isNotEmpty() || filter.isNotEmpty()) item {
                 EmptyState(emptyText.ifEmpty { "Brak utworów" }, if (filter.isNotEmpty()) "Nic nie pasuje do filtra." else "")
+            }
+            canReorder -> itemsIndexed(dragRows, key = { _, (k, _) -> k }) { i, (k, r) ->
+                Row(
+                    drag.itemModifier(k).background(if (drag.draggingKey == k) C39.Surface2 else C39.Bg),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.weight(1f)) {
+                        TrackRowView(r, ctx, selection, onPlay = { player.play(dragRows.map { it.second }, i, false, ctx.label) })
+                    }
+                    DragHandle(drag, k)
+                }
             }
             else -> gridItems(sorted, cols, key = { i, r -> "${r.id}#$i" }) { i, r ->
                 TrackRowView(r, ctx, selection, onPlay = { player.play(sorted, i, false, ctx.label) })

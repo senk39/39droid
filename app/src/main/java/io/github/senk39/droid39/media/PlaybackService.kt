@@ -187,6 +187,7 @@ class PlaybackService : MediaLibraryService() {
                 .add(SessionCommand(CMD_HEART_REFRESH, Bundle.EMPTY))
                 .add(SessionCommand(CMD_QUEUE_ADD, Bundle.EMPTY))
                 .add(SessionCommand(CMD_QUEUE_CLEAR, Bundle.EMPTY))
+                .add(SessionCommand(CMD_QUEUE_MOVE, Bundle.EMPTY))
                 .build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
                 .setAvailableSessionCommands(cmds)
@@ -216,6 +217,10 @@ class PlaybackService : MediaLibraryService() {
                     val items = resolve(ids.map { MediaItem.Builder().setMediaId(it.toString()).build() })
                     handler.post { queue.add(items, next, remember) }
                 }
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
+            if (customCommand.customAction == CMD_QUEUE_MOVE) {
+                queue.move(args.getInt("from"), args.getInt("to"))
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
             if (customCommand.customAction == CMD_QUEUE_CLEAR) {
@@ -642,6 +647,7 @@ class PlaybackService : MediaLibraryService() {
     companion object {
         const val CMD_QUEUE_ADD = "io.github.senk39.droid39.QUEUE_ADD"
         const val CMD_QUEUE_CLEAR = "io.github.senk39.droid39.QUEUE_CLEAR"
+        const val CMD_QUEUE_MOVE = "io.github.senk39.droid39.QUEUE_MOVE"
         const val CMD_HEART = "io.github.senk39.droid39.HEART"
         const val CMD_HEART_REFRESH = "io.github.senk39.droid39.HEART_REFRESH"
         const val ROOT = "root"
